@@ -11,40 +11,47 @@ class InventoryService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
 
   // Collection reference لكل مستخدم
-  CollectionReference get _pantryCollection =>
+  CollectionReference get _pantryCollection => 
       _firestore.collection('pantry_items');
 
   // 📥 جلب عناصر المستخدم الحالي فقط
-  Stream<List<PantryItem>> getCurrentUserPantryItems({String? category}) {
-    String? userId = _auth.currentUser?.uid;
-    if (userId == null) return Stream.value([]);
+  // استبدل دالة getCurrentUserPantryItems بهذا:
 
-    Query query = _pantryCollection
-        .where('userId', isEqualTo: userId)
-        .orderBy('addedDate', descending: true);
+Stream<List<PantryItem>> getCurrentUserPantryItems({String? category}) {
+  String? userId = _auth.currentUser?.uid;
+  if (userId == null) return Stream.value([]);
 
+  // Single field query فقط - لا يحتاج فهرس مركب
+  Query query = _pantryCollection.where('userId', isEqualTo: userId);
+
+  return query.snapshots().map((snapshot) {
+    List<PantryItem> items = snapshot.docs.map((doc) {
+      return PantryItem.fromFirestore(doc);
+    }).toList();
+    
+    // الترتيب يدوياً
+    items.sort((a, b) => b.addedDate.compareTo(a.addedDate));
+    
+    // التصفية يدوياً أيضاً
     if (category != null && category != 'all') {
-      query = query.where('category', isEqualTo: category);
+      items = items.where((item) => item.category == category).toList();
     }
-
-    return query.snapshots().map((snapshot) {
-      return snapshot.docs.map((doc) {
-        return PantryItem.fromFirestore(doc);
-      }).toList();
-    });
-  }
+    
+    return items;
+  });
+}
 
   // ➕ إضافة عنصر جديد للمستخدم الحالي
   Future<void> addPantryItem(PantryItem item) async {
     try {
       String? userId = _auth.currentUser?.uid;
       if (userId == null) throw Exception('User not logged in');
-
+      
       item.userId = userId; // تعيين userId
       await _pantryCollection.add(item.toMap());
     } catch (e) {
       print('Error adding item: $e');
-      rethrow;
+      throw e;
     }
   }
 
@@ -53,11 +60,11 @@ class InventoryService {
     try {
       String? userId = _auth.currentUser?.uid;
       if (userId == null) throw Exception('User not logged in');
-
+      
       await _pantryCollection.doc(id).delete();
     } catch (e) {
       print('Error deleting item: $e');
-      rethrow;
+      throw e;
     }
   }
 
@@ -66,16 +73,15 @@ class InventoryService {
     try {
       String userId = _auth.currentUser?.uid ?? 'anonymous';
       String fileName = '${DateTime.now().millisecondsSinceEpoch}.jpg';
-      Reference ref =
-          _storage.ref().child('users/$userId/pantry_images/$fileName');
-
+      Reference ref = _storage.ref().child('users/$userId/pantry_images/$fileName');
+      
       UploadTask uploadTask = ref.putFile(imageFile);
       TaskSnapshot snapshot = await uploadTask;
-
+      
       return await snapshot.ref.getDownloadURL();
     } catch (e) {
       print('Error uploading image: $e');
-      rethrow;
+      throw e;
     }
   }
 
