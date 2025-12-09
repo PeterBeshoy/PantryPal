@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "363943039680",
+    "project_id": "pantrypal-86b0c",
+    "storage_bucket": "pantrypal-86b0c.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:363943039680:android:bb958cb4cfd7d71f269325",
+        "android_client_info": {
+          "package_name": "com.example.app_project"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC-NXsSMpRGik-9PeCz820IM3FR3tinH8Y"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
