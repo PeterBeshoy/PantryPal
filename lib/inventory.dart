@@ -134,6 +134,28 @@ class _InventoryScreenState extends State<InventoryScreen> {
                     _filteredItems = _allItems;
                   }
 
+                  // تصفية حسب الفئة المحددة
+                  if (selectedCategory != 'all') {
+                    _filteredItems = _allItems
+                        .where((item) => item.category == selectedCategory)
+                        .toList();
+                  } else {
+                    _filteredItems = _allItems;
+                  }
+
+                  // تطبيق البحث بعد التصفية بالفئة
+                  if (searchController.text.isNotEmpty) {
+                    _filteredItems = _filteredItems.where((item) {
+                      return item.name.toLowerCase().contains(
+                            searchController.text.toLowerCase(),
+                          );
+                    }).toList();
+                  }
+
+                  if (_filteredItems.isEmpty) {
+                    return _buildNoItemsInCategory();
+                  }
+
                   return ListView.builder(
                     itemCount: _filteredItems.length,
                     itemBuilder: (context, index) {
@@ -173,6 +195,53 @@ class _InventoryScreenState extends State<InventoryScreen> {
           Text(
             'Tap + to add items',
             style: TextStyle(color: Colors.grey),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildNoItemsInCategory() {
+    String categoryText = selectedCategory == 'fridge'
+        ? 'Fridge'
+        : selectedCategory == 'freezer'
+            ? 'Freezer'
+            : 'All';
+
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            selectedCategory == 'fridge'
+                ? Icons.kitchen
+                : selectedCategory == 'freezer'
+                    ? Icons.ac_unit
+                    : Icons.kitchen_outlined,
+            size: 64,
+            color: Colors.grey,
+          ),
+          const SizedBox(height: 16),
+          Text(
+            'No items in $categoryText',
+            style: const TextStyle(fontSize: 18, color: Colors.grey),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            selectedCategory == 'all'
+                ? 'Try adding some items first'
+                : 'Try adding items to $categoryText',
+            style: const TextStyle(color: Colors.grey),
+          ),
+          const SizedBox(height: 16),
+          ElevatedButton.icon(
+            onPressed: () => _showAddItemDialog(context),
+            icon: const Icon(Icons.add),
+            label: const Text('Add Item'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.green,
+              foregroundColor: Colors.white,
+            ),
           ),
         ],
       ),
@@ -395,15 +464,64 @@ class _AddItemDialogState extends State<AddItemDialog> {
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _quantityController = TextEditingController();
   String _selectedCategory = 'all';
+  String _selectedUnit = 'kg'; // إضافة اختيار الوحدة
   DateTime? _expiryDate;
   File? _selectedImage;
   String? _imageUrl;
+
+  // قائمة الوحدات المتاحة
+  final List<String> _units = ['kg', 'g', 'L', 'ml', 'piece', 'box', 'pack'];
 
   @override
   void dispose() {
     _nameController.dispose();
     _quantityController.dispose();
     super.dispose();
+  }
+
+  // تحقق من أن الاسم يحتوي على حروف فقط (بدون أرقام)
+  String? _validateName(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return 'Please enter item name';
+    }
+    
+    // التحقق من وجود أرقام في الاسم
+    final hasNumbers = RegExp(r'\d').hasMatch(value);
+    if (hasNumbers) {
+      return 'Item name should contain only letters';
+    }
+    
+    return null;
+  }
+
+  // تحقق من أن الكمية تحتوي على أرقام فقط
+  String? _validateQuantity(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return 'Please enter quantity';
+    }
+    
+    // التحقق من وجود حروف في الكمية
+    final hasLetters = RegExp(r'[a-zA-Z]').hasMatch(value);
+    if (hasLetters) {
+      return 'Quantity should contain only numbers';
+    }
+    
+    // تحقق من أن القيمة رقمية
+    final numericValue = double.tryParse(value);
+    if (numericValue == null) {
+      return 'Please enter a valid number';
+    }
+    
+    if (numericValue <= 0) {
+      return 'Quantity must be greater than 0';
+    }
+    
+    return null;
+  }
+
+  // دالة لتحويل الكمية والوحدة إلى نص مناسب
+  String _formatQuantity(String quantity, String unit) {
+    return '$quantity $unit';
   }
 
   @override
@@ -416,36 +534,63 @@ class _AddItemDialogState extends State<AddItemDialog> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              // Item Name - حروف فقط
               TextFormField(
                 controller: _nameController,
                 decoration: const InputDecoration(
                   labelText: 'Item Name',
+                  hintText: 'e.g., Apple, Milk, Bread',
                   prefixIcon: Icon(Icons.kitchen),
                 ),
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return 'Please enter item name';
-                  }
-                  return null;
-                },
+                validator: _validateName,
+                textCapitalization: TextCapitalization.words,
               ),
               const SizedBox(height: 16),
-              TextFormField(
-                controller: _quantityController,
-                decoration: const InputDecoration(
-                  labelText: 'Quantity',
-                  prefixIcon: Icon(Icons.scale),
-                ),
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return 'Please enter quantity';
-                  }
-                  return null;
-                },
+
+              // Quantity with unit - أرقام فقط مع اختيار الوحدة
+              Row(
+                children: [
+                  Expanded(
+                    flex: 2,
+                    child: TextFormField(
+                      controller: _quantityController,
+                      decoration: const InputDecoration(
+                        labelText: 'Quantity',
+                        hintText: 'e.g., 2',
+                        prefixIcon: Icon(Icons.scale),
+                      ),
+                      keyboardType: TextInputType.number,
+                      validator: _validateQuantity,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    flex: 1,
+                    child: DropdownButtonFormField<String>(
+                      value: _selectedUnit,
+                      decoration: const InputDecoration(
+                        labelText: 'Unit',
+                      ),
+                      items: _units.map((String unit) {
+                        return DropdownMenuItem<String>(
+                          value: unit,
+                          child: Text(unit),
+                        );
+                      }).toList(),
+                      onChanged: (value) {
+                        setState(() {
+                          _selectedUnit = value!;
+                        });
+                      },
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 16),
+
+              // Category
               DropdownButtonFormField<String>(
-                initialValue: _selectedCategory,
+                value: _selectedCategory,
                 decoration: const InputDecoration(
                   labelText: 'Category',
                   prefixIcon: Icon(Icons.category),
@@ -462,40 +607,87 @@ class _AddItemDialogState extends State<AddItemDialog> {
                 },
               ),
               const SizedBox(height: 16),
+
+              // Expiry Date
               Row(
                 children: [
                   const Icon(Icons.calendar_today, color: Colors.grey),
                   const SizedBox(width: 8),
                   const Text('Expiry Date:'),
                   const SizedBox(width: 8),
-                  TextButton(
-                    onPressed: () async {
-                      final date = await showDatePicker(
-                        context: context,
-                        initialDate:
-                            DateTime.now().add(const Duration(days: 7)),
-                        firstDate: DateTime.now(),
-                        lastDate: DateTime.now().add(const Duration(days: 365)),
-                      );
-                      if (date != null) {
-                        setState(() {
-                          _expiryDate = date;
-                        });
-                      }
-                    },
-                    child: Text(
-                      _expiryDate != null
-                          ? '${_expiryDate!.day}/${_expiryDate!.month}/${_expiryDate!.year}'
-                          : 'Select Date',
+                  Expanded(
+                    child: TextButton(
+                      onPressed: () async {
+                        final date = await showDatePicker(
+                          context: context,
+                          initialDate:
+                              DateTime.now().add(const Duration(days: 7)),
+                          firstDate: DateTime.now(),
+                          lastDate:
+                              DateTime.now().add(const Duration(days: 365)),
+                        );
+                        if (date != null) {
+                          setState(() {
+                            _expiryDate = date;
+                          });
+                        }
+                      },
+                      child: Text(
+                        _expiryDate != null
+                            ? '${_expiryDate!.day}/${_expiryDate!.month}/${_expiryDate!.year}'
+                            : 'Select Date',
+                        style: TextStyle(
+                          color: _expiryDate != null
+                              ? Colors.green
+                              : Colors.grey,
+                        ),
+                      ),
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: 16),
+
+              // Image upload
               if (_selectedImage != null)
-                Image.file(_selectedImage!, height: 100)
+                Column(
+                  children: [
+                    Image.file(_selectedImage!, height: 100),
+                    const SizedBox(height: 8),
+                    TextButton.icon(
+                      onPressed: () async {
+                        final image = await widget.inventoryService.pickImage();
+                        if (image != null) {
+                          setState(() {
+                            _selectedImage = image;
+                          });
+                        }
+                      },
+                      icon: const Icon(Icons.edit),
+                      label: const Text('Change Image'),
+                    ),
+                  ],
+                )
               else if (_imageUrl != null)
-                CachedNetworkImage(imageUrl: _imageUrl!, height: 100)
+                Column(
+                  children: [
+                    CachedNetworkImage(imageUrl: _imageUrl!, height: 100),
+                    const SizedBox(height: 8),
+                    TextButton.icon(
+                      onPressed: () async {
+                        final image = await widget.inventoryService.pickImage();
+                        if (image != null) {
+                          setState(() {
+                            _selectedImage = image;
+                            _imageUrl = null;
+                          });
+                        }
+                      },
+                      icon: const Icon(Icons.edit),
+                      label: const Text('Change Image'),
+                    ),
+                  ],
+                )
               else
                 ElevatedButton.icon(
                   onPressed: () async {
@@ -508,6 +700,10 @@ class _AddItemDialogState extends State<AddItemDialog> {
                   },
                   icon: const Icon(Icons.image),
                   label: const Text('Add Image'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.grey.shade200,
+                    foregroundColor: Colors.black87,
+                  ),
                 ),
             ],
           ),
@@ -516,7 +712,7 @@ class _AddItemDialogState extends State<AddItemDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cancel'),
+          child: const Text('Cancel', style: TextStyle(color: Colors.grey)),
         ),
         ElevatedButton(
           onPressed: () async {
@@ -535,16 +731,19 @@ class _AddItemDialogState extends State<AddItemDialog> {
                       widget.inventoryService.calculateDaysLeft(_expiryDate!);
                 }
 
-                // Create item
+                // Create item with formatted quantity
+                final formattedQuantity =
+                    _formatQuantity(_quantityController.text, _selectedUnit);
+
                 final newItem = PantryItem(
-                  name: _nameController.text,
-                  quantity: _quantityController.text,
+                  name: _nameController.text.trim(),
+                  quantity: formattedQuantity,
                   daysLeft: daysLeft,
                   category: _selectedCategory,
                   imageUrl: _imageUrl,
                   addedDate: DateTime.now(),
                   expiryDate: _expiryDate,
-                  userId: '', // سيملأها service تلقائياً
+                  userId: '',
                 );
 
                 // Add to Firebase
@@ -552,8 +751,9 @@ class _AddItemDialogState extends State<AddItemDialog> {
 
                 Navigator.pop(context);
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Item added successfully!'),
+                  SnackBar(
+                    content: Text(
+                        '${newItem.name} added successfully to $_selectedCategory!'),
                     backgroundColor: Colors.green,
                   ),
                 );
@@ -567,8 +767,11 @@ class _AddItemDialogState extends State<AddItemDialog> {
               }
             }
           },
-          style: ElevatedButton.styleFrom(backgroundColor: Colors.green),
-          child: const Text('Add Item', style: TextStyle(color: Colors.white)),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: Colors.green,
+            foregroundColor: Colors.white,
+          ),
+          child: const Text('Add Item'),
         ),
       ],
     );
