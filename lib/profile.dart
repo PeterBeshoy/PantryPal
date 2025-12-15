@@ -20,6 +20,7 @@ class _ProfilePageState extends State<ProfilePage> {
   String? _photoUrl;
   File? _selectedImage;
   bool _isPremiumUser = false;
+  String _firstName = '';
 
   List<String> _dietaryPrefs = [];
   List<String> _allergies = [];
@@ -40,16 +41,35 @@ class _ProfilePageState extends State<ProfilePage> {
           .get();
       if (doc.exists) {
         final data = doc.data()!;
-        if (data['photoUrl'] != null &&
-            (_photoUrl == null || _photoUrl!.isEmpty)) {
-          setState(() => _photoUrl = data['photoUrl'] as String);
+        
+        // Load photo URL from Firestore - استخدم profileImage بدل photoUrl
+        String? firestorePhotoUrl = data['profileImage'] ?? data['photoUrl'];
+        if (firestorePhotoUrl != null && firestorePhotoUrl.isNotEmpty) {
+          if (user!.photoURL == null || user!.photoURL!.isEmpty || user!.photoURL != firestorePhotoUrl) {
+            await user!.updatePhotoURL(firestorePhotoUrl);
+          }
+          _photoUrl = firestorePhotoUrl;
+        } else {
+          _photoUrl = user!.photoURL;
         }
-        if (data['isPremium'] == true) {
-          setState(() => _isPremiumUser = true);
+        
+        // Load first name
+        String firstName = data['firstName'] ?? '';
+        if (firstName.isEmpty) {
+          String fullName = data['name'] ?? user!.displayName ?? '';
+          firstName = fullName.split(' ').first;
         }
+        _firstName = firstName;
+        
         setState(() {
+          _isPremiumUser = data['isPremium'] == true;
           _dietaryPrefs = List<String>.from(data['dietaryPrefs'] ?? []);
           _allergies = List<String>.from(data['allergies'] ?? []);
+        });
+      } else {
+        setState(() {
+          _photoUrl = user!.photoURL;
+          _firstName = (user!.displayName ?? '').split(' ').first;
         });
       }
     } catch (e) {
@@ -77,9 +97,7 @@ class _ProfilePageState extends State<ProfilePage> {
   void _cancelPreview() => setState(() => _selectedImage = null);
 
   Future<void> _uploadImage() async {
-    if (user == null ||
-        _selectedImage == null ||
-        !_selectedImage!.existsSync()) {
+    if (user == null || _selectedImage == null || !_selectedImage!.existsSync()) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('No image selected or file not found')),
@@ -89,14 +107,15 @@ class _ProfilePageState extends State<ProfilePage> {
     }
     setState(() => _uploadingImage = true);
     try {
-      final storageRef = FirebaseStorage.instance
-          .ref()
-          .child('users/${user!.uid}/profile.jpg');
+      final storageRef =
+          FirebaseStorage.instance.ref().child('users/${user!.uid}/profile.jpg');
       final snapshot = await storageRef.putFile(_selectedImage!);
       final downloadUrl = await snapshot.ref.getDownloadURL();
+
       await user!.updatePhotoURL(downloadUrl);
       await FirebaseFirestore.instance.collection('users').doc(user!.uid).set({
-        'photoUrl': downloadUrl,
+        'profileImage': downloadUrl,  // غيرها من photoUrl لـ profileImage
+        'photoUrl': downloadUrl,      // خليها موجودة للتوافق
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
 
@@ -124,8 +143,7 @@ class _ProfilePageState extends State<ProfilePage> {
     await FirebaseAuth.instance.signOut();
     if (!mounted) return;
     Navigator.of(context).pushReplacement(
-      MaterialPageRoute(
-          builder: (_) => const PantryPalApp()), // ضع هنا صفحة تسجيل الدخول
+      MaterialPageRoute(builder: (_) => const PantryPalApp()),
     );
   }
 
@@ -144,6 +162,7 @@ class _ProfilePageState extends State<ProfilePage> {
           setState(() {
             _dietaryPrefs = diets;
             _allergies = allergies;
+            _firstName = name.split(' ').first;
             if (name.isNotEmpty) user!.updateDisplayName(name);
           });
         },
@@ -177,9 +196,7 @@ class _ProfilePageState extends State<ProfilePage> {
           decoration: InputDecoration(hintText: 'Enter $title'),
         ),
         actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
           TextButton(
             onPressed: () async {
               if (controller.text.trim().isEmpty) return;
@@ -215,8 +232,7 @@ class _ProfilePageState extends State<ProfilePage> {
         ),
         centerTitle: true,
         title: const Text("Profile",
-            style:
-                TextStyle(color: Colors.black87, fontWeight: FontWeight.bold)),
+            style: TextStyle(color: Colors.black87, fontWeight: FontWeight.bold)),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
@@ -256,8 +272,7 @@ class _ProfilePageState extends State<ProfilePage> {
                         child: const CircleAvatar(
                           radius: 18,
                           backgroundColor: Colors.green,
-                          child: Icon(Icons.camera_alt,
-                              size: 18, color: Colors.white),
+                          child: Icon(Icons.camera_alt, size: 18, color: Colors.white),
                         ),
                       ),
                       if (_selectedImage != null) ...[
@@ -267,8 +282,7 @@ class _ProfilePageState extends State<ProfilePage> {
                           child: const CircleAvatar(
                             radius: 18,
                             backgroundColor: Colors.red,
-                            child: Icon(Icons.close,
-                                size: 18, color: Colors.white),
+                            child: Icon(Icons.close, size: 18, color: Colors.white),
                           ),
                         ),
                         const SizedBox(width: 4),
@@ -277,8 +291,7 @@ class _ProfilePageState extends State<ProfilePage> {
                           child: const CircleAvatar(
                             radius: 18,
                             backgroundColor: Colors.blue,
-                            child: Icon(Icons.upload,
-                                size: 18, color: Colors.white),
+                            child: Icon(Icons.upload, size: 18, color: Colors.white),
                           ),
                         ),
                       ]
@@ -291,38 +304,36 @@ class _ProfilePageState extends State<ProfilePage> {
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text(user?.displayName ?? 'No Name',
-                    style: const TextStyle(
-                        fontWeight: FontWeight.bold, fontSize: 18)),
+                Text(_firstName.isEmpty ? 'No Name' : _firstName,
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
                 const SizedBox(width: 6),
                 if (_isPremiumUser)
                   const Icon(Icons.star, color: Colors.amber, size: 20),
               ],
             ),
             const SizedBox(height: 4),
-            Text(user?.email ?? 'No email',
-                style: const TextStyle(color: Colors.grey)),
+            Text(user?.email ?? 'No email', style: const TextStyle(color: Colors.grey)),
             const SizedBox(height: 24),
+
+            // Preferences
             const SectionTitle(title: "Preferences"),
             SettingTile(
               icon: Icons.restaurant_menu,
               title: "Dietary Preferences",
               subtitle: _dietaryPrefs.join(", "),
               onTap: () => _addPreferenceDialog(
-                  title: "Dietary Preference",
-                  list: _dietaryPrefs,
-                  field: "dietaryPrefs"),
+                  title: "Dietary Preference", list: _dietaryPrefs, field: "dietaryPrefs"),
             ),
             SettingTile(
               icon: Icons.no_food_outlined,
               title: "Allergies & Restrictions",
               subtitle: _allergies.join(", "),
               onTap: () => _addPreferenceDialog(
-                  title: "Allergy/Restriction",
-                  list: _allergies,
-                  field: "allergies"),
+                  title: "Allergy/Restriction", list: _allergies, field: "allergies"),
             ),
             const SizedBox(height: 24),
+
+            // Settings
             const SectionTitle(title: "Settings"),
             const ToggleSettingTile(
               icon: Icons.notifications_active_outlined,
@@ -336,8 +347,9 @@ class _ProfilePageState extends State<ProfilePage> {
               onTap: _openDataManagement,
             ),
             const SizedBox(height: 24),
+
+            // Support
             const SectionTitle(title: "Support"),
-            const SettingTile(icon: Icons.help_outline, title: "Help Center"),
             SettingTile(
               icon: Icons.support_agent,
               title: "Contact Support",
@@ -356,8 +368,7 @@ class _ProfilePageState extends State<ProfilePage> {
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                            "Need help? Our support team is ready to assist you."),
+                        const Text("Need help? Our support team is ready to assist you."),
                         const SizedBox(height: 12),
                         const Text("Technical support numbers:"),
                         const SizedBox(height: 8),
@@ -371,8 +382,7 @@ class _ProfilePageState extends State<ProfilePage> {
                         ].map((number) => InkWell(
                               onTap: () => _callNumber(number),
                               child: Padding(
-                                padding:
-                                    const EdgeInsets.symmetric(vertical: 2),
+                                padding: const EdgeInsets.symmetric(vertical: 2),
                                 child: Text(number,
                                     style: const TextStyle(
                                         color: Colors.blue,
@@ -380,14 +390,11 @@ class _ProfilePageState extends State<ProfilePage> {
                               ),
                             )),
                         const SizedBox(height: 12),
-                        const Text(
-                            "We aim to respond as quickly as possible. Thank you for using our app!"),
+                        const Text("We aim to respond as quickly as possible. Thank you for using our app!"),
                       ],
                     ),
                     actions: [
-                      TextButton(
-                          onPressed: () => Navigator.pop(context),
-                          child: const Text("OK")),
+                      TextButton(onPressed: () => Navigator.pop(context), child: const Text("OK")),
                     ],
                   ),
                 );

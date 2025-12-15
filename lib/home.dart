@@ -6,6 +6,9 @@ import 'inventory.dart';
 import 'recipes.dart';
 import 'list.dart';
 import 'profile.dart';
+import 'package:app_project/services/inventory_service.dart';
+
+
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -19,7 +22,8 @@ class _HomeScreenState extends State<HomeScreen> {
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   String _userName = 'User';
-  
+  late final InventoryService _inventoryService;
+ 
   // متغيرات للإحصائيات
   int _totalItems = 0;
   int _expiringSoonItems = 0;
@@ -32,6 +36,7 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     _loadUserName();
     _loadStatistics();
+    _inventoryService = InventoryService(); 
   }
 
   // دالة لتحميل اسم المستخدم
@@ -195,6 +200,19 @@ void _loadStatistics() {
       recipesAvailable: _recipesAvailable,
       recentItems: _recentItems,
       expiringItems: _expiringItems,
+      
+       onAddItem: () {
+    showDialog(
+      context: context,
+      builder: (_) => AddItemDialog(
+        inventoryService: _inventoryService,
+
+      ),
+    );
+  },
+ 
+
+
     );
 
     final List<Widget> pages = [
@@ -236,6 +254,9 @@ class _HomeContent extends StatelessWidget {
   final int recipesAvailable;
   final List<Map<String, dynamic>> recentItems;
   final List<Map<String, dynamic>> expiringItems;
+   final VoidCallback onAddItem;
+  
+  
 
   const _HomeContent({
     required this.userName,
@@ -244,6 +265,8 @@ class _HomeContent extends StatelessWidget {
     required this.recipesAvailable,
     required this.recentItems,
     required this.expiringItems,
+    required this.onAddItem,
+   
   });
 
   @override
@@ -321,20 +344,16 @@ class _HomeContent extends StatelessWidget {
             mainAxisSpacing: 12,
             crossAxisSpacing: 12,
             childAspectRatio: 1.9,
-            children: [
-              _actionButton(
-                context,
-                Icons.add,
-                'Add Item',
-                onTap: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Go to Inventory tab to add items'),
-                      duration: Duration(seconds: 2),
-                    ),
-                  );
-                },
-              ),
+            children: [// جوا _HomeContent
+_actionButton(
+  context,
+  Icons.add,
+  'Add Item',
+  onTap: onAddItem, // 🔹 هنا callback مش _inventoryService مباشرة
+),
+
+
+
               _actionButton(
                 context,
                 Icons.menu_book,
