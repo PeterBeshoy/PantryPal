@@ -1,10 +1,6 @@
-
-import 'dart:io';
-
 import 'package:flutter/material.dart';
-// ignore: unused_import
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:cached_network_image/cached_network_image.dart';
+//import 'package:cloud_firestore/cloud_firestore.dart';
+//import 'package:cached_network_image/cached_network_image.dart';
 import '../services/inventory_service.dart';
 import '../models/pantry_item.dart';
 
@@ -411,33 +407,24 @@ class _PantryItemCard extends StatelessWidget {
             ),
           ),
 
-          // 🖼️ Image
-          if (item.imageUrl != null && item.imageUrl!.isNotEmpty)
-            ClipRRect(
+          // 🖼️ أيقونة بدلاً من الصورة
+          Container(
+            width: 60,
+            height: 60,
+            decoration: BoxDecoration(
+              color: Colors.grey.shade200,
               borderRadius: BorderRadius.circular(12),
-              child: CachedNetworkImage(
-                imageUrl: item.imageUrl!,
-                width: 60,
-                height: 60,
-                fit: BoxFit.cover,
-                placeholder: (context, url) => Container(
-                  width: 60,
-                  height: 60,
-                  color: Colors.grey.shade200,
-                ),
-                errorWidget: (context, url, error) => const Icon(Icons.error),
-              ),
-            )
-          else
-            Container(
-              width: 60,
-              height: 60,
-              decoration: BoxDecoration(
-                color: Colors.grey.shade200,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Icon(Icons.kitchen, color: Colors.grey),
             ),
+            child: Icon(
+              item.category == 'fridge'
+                  ? Icons.kitchen
+                  : item.category == 'freezer'
+                      ? Icons.ac_unit
+                      : Icons.shopping_basket,
+              color: Colors.grey,
+              size: 30,
+            ),
+          ),
 
           // 🗑️ Delete button
           IconButton(
@@ -465,10 +452,8 @@ class _AddItemDialogState extends State<AddItemDialog> {
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _quantityController = TextEditingController();
   String _selectedCategory = 'all';
-  String _selectedUnit = 'kg'; // إضافة اختيار الوحدة
+  String _selectedUnit = 'kg';
   DateTime? _expiryDate;
-  File? _selectedImage;
-  String? _imageUrl;
 
   // قائمة الوحدات المتاحة
   final List<String> _units = ['kg', 'g', 'L', 'ml', 'piece', 'box', 'pack'];
@@ -485,13 +470,13 @@ class _AddItemDialogState extends State<AddItemDialog> {
     if (value == null || value.trim().isEmpty) {
       return 'Please enter item name';
     }
-    
+
     // التحقق من وجود أرقام في الاسم
     final hasNumbers = RegExp(r'\d').hasMatch(value);
     if (hasNumbers) {
       return 'Item name should contain only letters';
     }
-    
+
     return null;
   }
 
@@ -500,23 +485,23 @@ class _AddItemDialogState extends State<AddItemDialog> {
     if (value == null || value.trim().isEmpty) {
       return 'Please enter quantity';
     }
-    
+
     // التحقق من وجود حروف في الكمية
     final hasLetters = RegExp(r'[a-zA-Z]').hasMatch(value);
     if (hasLetters) {
       return 'Quantity should contain only numbers';
     }
-    
+
     // تحقق من أن القيمة رقمية
     final numericValue = double.tryParse(value);
     if (numericValue == null) {
       return 'Please enter a valid number';
     }
-    
+
     if (numericValue <= 0) {
       return 'Quantity must be greater than 0';
     }
-    
+
     return null;
   }
 
@@ -647,65 +632,6 @@ class _AddItemDialogState extends State<AddItemDialog> {
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
-
-              // Image upload
-              if (_selectedImage != null)
-                Column(
-                  children: [
-                    Image.file(_selectedImage!, height: 100),
-                    const SizedBox(height: 8),
-                    TextButton.icon(
-                      onPressed: () async {
-                        final image = await widget.inventoryService.pickImage();
-                        if (image != null) {
-                          setState(() {
-                            _selectedImage = image;
-                          });
-                        }
-                      },
-                      icon: const Icon(Icons.edit),
-                      label: const Text('Change Image'),
-                    ),
-                  ],
-                )
-              else if (_imageUrl != null)
-                Column(
-                  children: [
-                    CachedNetworkImage(imageUrl: _imageUrl!, height: 100),
-                    const SizedBox(height: 8),
-                    TextButton.icon(
-                      onPressed: () async {
-                        final image = await widget.inventoryService.pickImage();
-                        if (image != null) {
-                          setState(() {
-                            _selectedImage = image;
-                            _imageUrl = null;
-                          });
-                        }
-                      },
-                      icon: const Icon(Icons.edit),
-                      label: const Text('Change Image'),
-                    ),
-                  ],
-                )
-              else
-                ElevatedButton.icon(
-                  onPressed: () async {
-                    final image = await widget.inventoryService.pickImage();
-                    if (image != null) {
-                      setState(() {
-                        _selectedImage = image;
-                      });
-                    }
-                  },
-                  icon: const Icon(Icons.image),
-                  label: const Text('Add Image'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.grey.shade200,
-                    foregroundColor: Colors.black87,
-                  ),
-                ),
             ],
           ),
         ),
@@ -719,12 +645,6 @@ class _AddItemDialogState extends State<AddItemDialog> {
           onPressed: () async {
             if (_formKey.currentState!.validate()) {
               try {
-                // Upload image if exists
-                if (_selectedImage != null) {
-                  _imageUrl = await widget.inventoryService
-                      .uploadImage(_selectedImage!);
-                }
-
                 // Calculate days left
                 int daysLeft = 30; // default
                 if (_expiryDate != null) {
@@ -741,7 +661,7 @@ class _AddItemDialogState extends State<AddItemDialog> {
                   quantity: formattedQuantity,
                   daysLeft: daysLeft,
                   category: _selectedCategory,
-                  imageUrl: _imageUrl,
+                  //imageUrl: null, // بدون صورة
                   addedDate: DateTime.now(),
                   expiryDate: _expiryDate,
                   userId: '',

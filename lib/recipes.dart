@@ -23,42 +23,7 @@ class RecipesPage extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         child: Column(
           children: [
-            // Search bar
-            Container(
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(14),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.05),
-                    blurRadius: 8,
-                    offset: const Offset(0, 2),
-                  )
-                ],
-              ),
-              child: const TextField(
-                decoration: InputDecoration(
-                  prefixIcon: Icon(Icons.search, color: Color(0xFF3D405B)),
-                  hintText: "Search recipes, ingredients...",
-                  border: InputBorder.none,
-                  contentPadding: EdgeInsets.symmetric(vertical: 14),
-                ),
-              ),
-            ),
-            const SizedBox(height: 20),
-
-            // Filter Buttons
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                FilterButton(text: "All", selected: true),
-                const SizedBox(width: 8),
-                FilterButton(text: "Can Make Now", selected: false),
-                const SizedBox(width: 8),
-                FilterButton(text: "Favorites", selected: false),
-              ],
-            ),
-            const SizedBox(height: 20),
+          
 
             // Recipe Cards
             RecipeCard(

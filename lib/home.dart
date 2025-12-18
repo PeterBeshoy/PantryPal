@@ -11,7 +11,8 @@ import 'package:app_project/services/inventory_service.dart';
 
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  
+  const HomeScreen( {super.key});
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -366,16 +367,16 @@ _actionButton(
                 },
               ),
               _actionButton(
-                context,
-                Icons.list_alt,
-                'Shopping List',
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (context) => const ShoppingListPage()),
-                  );
-                },
-              ),
+  context,
+  Icons.list_alt,
+  'Shopping List',
+  onTap: () {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (context) => const ShoppingListPage()),
+    );
+  },
+),
             ],
           ),
           const SizedBox(height: 24),

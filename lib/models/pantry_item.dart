@@ -6,10 +6,9 @@ class PantryItem {
   String quantity;
   int daysLeft;
   String category; // 'all', 'fridge', 'freezer'
-  String? imageUrl;
   DateTime addedDate;
   DateTime? expiryDate;
-  String userId; // مهم: لربط العنصر بالمستخدم
+  String userId;
 
   PantryItem({
     this.id,
@@ -17,7 +16,6 @@ class PantryItem {
     required this.quantity,
     required this.daysLeft,
     this.category = 'all',
-    this.imageUrl,
     required this.addedDate,
     this.expiryDate,
     required this.userId,
@@ -29,10 +27,9 @@ class PantryItem {
       'quantity': quantity,
       'daysLeft': daysLeft,
       'category': category,
-      'imageUrl': imageUrl,
       'addedDate': Timestamp.fromDate(addedDate),
       'expiryDate': expiryDate != null ? Timestamp.fromDate(expiryDate!) : null,
-      'userId': userId, // مهم: تخزين ID المستخدم
+      'userId': userId,
     };
   }
 
@@ -44,12 +41,11 @@ class PantryItem {
       quantity: data['quantity'] ?? '',
       daysLeft: data['daysLeft'] ?? 0,
       category: data['category'] ?? 'all',
-      imageUrl: data['imageUrl'],
       addedDate: (data['addedDate'] as Timestamp).toDate(),
       expiryDate: data['expiryDate'] != null 
           ? (data['expiryDate'] as Timestamp).toDate() 
           : null,
-      userId: data['userId'] ?? '', // استرجاع ID المستخدم
+      userId: data['userId'] ?? '',
     );
   }
 }

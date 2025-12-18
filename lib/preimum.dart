@@ -1,3 +1,4 @@
+import 'package:app_project/home.dart';
 import 'package:app_project/payment_page.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -270,10 +271,20 @@ class _PremiumFeaturePageState extends State<PremiumFeaturePage> {
           style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold),
         ),
         centerTitle: true,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.black),
-          onPressed: () => Navigator.pop(context),
-        ),
+leading: IconButton(
+  icon: const Icon(Icons.arrow_back, color: Colors.black),
+  onPressed: () {
+    // إذا يمكن الرجوع
+    if (Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+    } else {
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (context) => HomeScreen()), 
+        (route) => false,
+      );
+    }
+  },
+),
         actions: [
           IconButton(
             icon: const Icon(Icons.delete_outline, color: Colors.red),
