@@ -7,12 +7,10 @@ import 'recipes.dart';
 import 'list.dart';
 import 'profile.dart';
 import 'package:app_project/services/inventory_service.dart';
-
-
+import 'dart:async';
 
 class HomeScreen extends StatefulWidget {
-  
-  const HomeScreen( {super.key});
+  const HomeScreen({super.key});
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -24,8 +22,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   String _userName = 'User';
   late final InventoryService _inventoryService;
- 
-  // متغيرات للإحصائيات
+
   int _totalItems = 0;
   int _expiringSoonItems = 0;
   int _recipesAvailable = 3;
@@ -36,122 +33,157 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _loadUserName();
+    _updateDaysLeft();
     _loadStatistics();
-    _inventoryService = InventoryService(); 
+    _inventoryService = InventoryService();
+
+    Timer.periodic(const Duration(hours: 24), (timer) {
+      if (mounted) {
+        _updateDaysLeft();
+      } else {
+        timer.cancel();
+      }
+    });
   }
 
-  // دالة لتحميل اسم المستخدم
-  void _loadUserName() {
+  void _loadUserName() async {
     final user = _auth.currentUser;
     if (user != null) {
-      setState(() {
-        _userName = user.displayName ?? 
-                   _extractNameFromEmail(user.email ?? 'User');
-      });
+      final userDoc = await _firestore.collection('users').doc(user.uid).get();
+
+      if (userDoc.exists) {
+        final firstName = userDoc.data()?['firstName'] as String?;
+        setState(() {
+          _userName = firstName ?? 'User';
+        });
+      }
     }
   }
 
-  // دالة لتحميل الإحصائيات من Firebase
-  // دالة مبسطة وأكيدة لتحميل الإحصائيات
-// دالة لتحميل الإحصائيات من Firebase
-void _loadStatistics() {
-  final userId = _auth.currentUser?.uid;
-  if (userId == null) return;
+  Future<void> _updateDaysLeft() async {
+    final userId = _auth.currentUser?.uid;
+    if (userId == null) return;
 
-  print('🔄 Loading statistics for user: $userId'); // Debug
+    try {
+      print('🔄 Updating days left for all items...');
 
-  // استمع للتغيرات في Firestore
-  _firestore
-      .collection('pantry_items')
-      .where('userId', isEqualTo: userId)
-      .snapshots()
-      .listen((QuerySnapshot snapshot) {
-    print('📊 Received ${snapshot.docs.length} items'); // Debug
-    
-    if (mounted) {
-      // حساب الإحصائيات
-      int total = snapshot.docs.length;
-      int expiringSoon = 0;
-      List<DocumentSnapshot> sortedByDate = [];
-      List<DocumentSnapshot> expiringDocs = [];
+      final snapshot = await _firestore
+          .collection('pantry_items')
+          .where('userId', isEqualTo: userId)
+          .get();
+
+      final now = DateTime.now();
+      final batch = _firestore.batch();
 
       for (var doc in snapshot.docs) {
-        final data = doc.data() as Map<String, dynamic>;
-        
-        // حساب العناصر التي تنتهي صلاحيتها خلال 7 أيام
-        final daysLeft = data['daysLeft'] as int? ?? 999;
-        if (daysLeft <= 7 && daysLeft > 0) {
-          expiringSoon++;
+        final data = doc.data();
+        final expiryDate = (data['expiryDate'] as Timestamp?)?.toDate();
+
+        if (expiryDate != null) {
+          final difference = expiryDate.difference(now).inDays;
+          final newDaysLeft = difference >= 0 ? difference : 0;
+
+          batch.update(doc.reference, {'daysLeft': newDaysLeft});
         }
-        
-        // إضافة جميع العناصر التي تنتهي خلال 30 يوم لقائمة expiringDocs
-        if (daysLeft <= 30 && daysLeft > 0) {
-          expiringDocs.add(doc);
-        }
-        
-        sortedByDate.add(doc);
       }
 
-      // ترتيب العناصر حسب تاريخ الإضافة (الأحدث أولاً)
-      sortedByDate.sort((a, b) {
-        final aData = a.data() as Map<String, dynamic>;
-        final bData = b.data() as Map<String, dynamic>;
-        final aDate = (aData['addedDate'] as Timestamp?)?.toDate() ?? DateTime.now();
-        final bDate = (bData['addedDate'] as Timestamp?)?.toDate() ?? DateTime.now();
-        return bDate.compareTo(aDate);
-      });
-
-      // ترتيب العناصر حسب الأيام المتبقية (الأقل أولاً)
-      expiringDocs.sort((a, b) {
-        final aData = a.data() as Map<String, dynamic>;
-        final bData = b.data() as Map<String, dynamic>;
-        final aDays = aData['daysLeft'] as int? ?? 999;
-        final bDays = bData['daysLeft'] as int? ?? 999;
-        return aDays.compareTo(bDays);
-      });
-
-      // تحضير العناصر المضافة حديثاً (آخر 3 عناصر)
-      List<Map<String, dynamic>> recentItems = [];
-      for (var i = 0; i < 3 && i < sortedByDate.length; i++) {
-        final doc = sortedByDate[i];
-        final data = doc.data() as Map<String, dynamic>;
-        recentItems.add({
-          'name': data['name'] as String? ?? 'Unnamed Item',
-          'quantity': data['quantity'] as String? ?? '',
-          'imageUrl': data['imageUrl'] as String?,
-        });
-      }
-
-      // تحضير العناصر المنتهية الصلاحية (أول 3 عناصر)
-      List<Map<String, dynamic>> expiringItems = [];
-      for (var i = 0; i < 3 && i < expiringDocs.length; i++) {
-        final doc = expiringDocs[i];
-        final data = doc.data() as Map<String, dynamic>;
-        final daysLeft = data['daysLeft'] as int? ?? 0;
-        expiringItems.add({
-          'name': data['name'] as String? ?? 'Unnamed Item',
-          'date': _formatExpiryDate(data['expiryDate']),
-          'daysLeft': daysLeft,
-          'color': _getExpiryColor(daysLeft),
-        });
-      }
-
-      setState(() {
-        _totalItems = total;
-        _expiringSoonItems = expiringSoon;  // هذا الرقم يجب يتغير
-        _recentItems = recentItems;
-        _expiringItems = expiringItems;
-      });
-
-      print('✅ Statistics updated: Total=$total, Expiring=$expiringSoon');
-      print('   Expiring items to show: ${expiringItems.length}');
+      await batch.commit();
+      print('✅ Days left updated successfully');
+    } catch (e) {
+      print('❌ Error updating days left: $e');
     }
-  }, onError: (error) {
-    print('❌ Error loading statistics: $error');
-  });
-}
+  }
 
-  // تنسيق تاريخ انتهاء الصلاحية
+  void _loadStatistics() {
+    final userId = _auth.currentUser?.uid;
+    if (userId == null) return;
+
+    print('🔄 Loading statistics for user: $userId');
+
+    _firestore
+        .collection('pantry_items')
+        .where('userId', isEqualTo: userId)
+        .snapshots()
+        .listen((QuerySnapshot snapshot) {
+      print('📊 Received ${snapshot.docs.length} items');
+
+      if (mounted) {
+        int total = snapshot.docs.length;
+        int expiringSoon = 0;
+        List<DocumentSnapshot> sortedByDate = [];
+        List<DocumentSnapshot> expiringDocs = [];
+
+        for (var doc in snapshot.docs) {
+          final data = doc.data() as Map<String, dynamic>;
+
+          final daysLeft = data['daysLeft'] as int? ?? 999;
+          if (daysLeft <= 7 && daysLeft > 0) {
+            expiringSoon++;
+          }
+
+          if (daysLeft <= 30 && daysLeft > 0) {
+            expiringDocs.add(doc);
+          }
+
+          sortedByDate.add(doc);
+        }
+        sortedByDate.sort((a, b) {
+          final aData = a.data() as Map<String, dynamic>;
+          final bData = b.data() as Map<String, dynamic>;
+          final aDate =
+              (aData['addedDate'] as Timestamp?)?.toDate() ?? DateTime.now();
+          final bDate =
+              (bData['addedDate'] as Timestamp?)?.toDate() ?? DateTime.now();
+          return bDate.compareTo(aDate);
+        });
+
+        expiringDocs.sort((a, b) {
+          final aData = a.data() as Map<String, dynamic>;
+          final bData = b.data() as Map<String, dynamic>;
+          final aDays = aData['daysLeft'] as int? ?? 999;
+          final bDays = bData['daysLeft'] as int? ?? 999;
+          return aDays.compareTo(bDays);
+        });
+
+   
+        List<Map<String, dynamic>> recentItems = [];
+        for (var i = 0; i < 3 && i < sortedByDate.length; i++) {
+          final doc = sortedByDate[i];
+          final data = doc.data() as Map<String, dynamic>;
+          recentItems.add({
+            'name': data['name'] as String? ?? 'Unnamed Item',
+            'quantity': data['quantity'] as String? ?? '',
+            'imageUrl': data['imageUrl'] as String?,
+          });
+        }
+        List<Map<String, dynamic>> expiringItems = [];
+        for (var i = 0; i < 3 && i < expiringDocs.length; i++) {
+          final doc = expiringDocs[i];
+          final data = doc.data() as Map<String, dynamic>;
+          final daysLeft = data['daysLeft'] as int? ?? 0;
+          expiringItems.add({
+            'name': data['name'] as String? ?? 'Unnamed Item',
+            'date': _formatExpiryDate(data['expiryDate']),
+            'daysLeft': daysLeft,
+            'color': _getExpiryColor(daysLeft),
+          });
+        }
+
+        setState(() {
+          _totalItems = total;
+          _expiringSoonItems = expiringSoon;
+          _recentItems = recentItems;
+          _expiringItems = expiringItems;
+        });
+
+        print('✅ Statistics updated: Total=$total, Expiring=$expiringSoon');
+        print('   Expiring items to show: ${expiringItems.length}');
+      }
+    }, onError: (error) {
+      print('❌ Error loading statistics: $error');
+    });
+  }
+
   String _formatExpiryDate(dynamic date) {
     if (date == null) return 'No expiry date';
     try {
@@ -165,7 +197,6 @@ void _loadStatistics() {
     }
   }
 
-  // تحديد اللون حسب الأيام المتبقية
   Color _getExpiryColor(int daysLeft) {
     if (daysLeft <= 2) return Colors.red.shade600;
     if (daysLeft <= 5) return Colors.orange.shade700;
@@ -181,11 +212,13 @@ void _loadStatistics() {
     return Colors.green.shade100;
   }
 
+  // ignore: unused_element
   String _extractNameFromEmail(String email) {
     if (email.isEmpty) return 'User';
     String namePart = email.split('@').first;
     if (namePart.isNotEmpty) {
-      namePart = namePart[0].toUpperCase() + namePart.substring(1).toLowerCase();
+      namePart =
+          namePart[0].toUpperCase() + namePart.substring(1).toLowerCase();
     }
     namePart = namePart.replaceAll(RegExp(r'[0-9._]'), ' ');
     return namePart.trim().isNotEmpty ? namePart.trim() : 'User';
@@ -193,7 +226,6 @@ void _loadStatistics() {
 
   @override
   Widget build(BuildContext context) {
-    // تحديث الصفحة الأولى دائماً بالإحصائيات الجديدة
     final homeContent = _HomeContent(
       userName: _userName,
       totalItems: _totalItems,
@@ -201,19 +233,14 @@ void _loadStatistics() {
       recipesAvailable: _recipesAvailable,
       recentItems: _recentItems,
       expiringItems: _expiringItems,
-      
-       onAddItem: () {
-    showDialog(
-      context: context,
-      builder: (_) => AddItemDialog(
-        inventoryService: _inventoryService,
-
-      ),
-    );
-  },
- 
-
-
+      onAddItem: () {
+        showDialog(
+          context: context,
+          builder: (_) => AddItemDialog(
+            inventoryService: _inventoryService,
+          ),
+        );
+      },
     );
 
     final List<Widget> pages = [
@@ -238,8 +265,10 @@ void _loadStatistics() {
         },
         items: const [
           BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Home'),
-          BottomNavigationBarItem(icon: Icon(Icons.inventory), label: 'Inventory'),
-          BottomNavigationBarItem(icon: Icon(Icons.workspace_premium_sharp), label: 'Premium'),
+          BottomNavigationBarItem(
+              icon: Icon(Icons.inventory), label: 'Inventory'),
+          BottomNavigationBarItem(
+              icon: Icon(Icons.workspace_premium_sharp), label: 'Premium'),
           BottomNavigationBarItem(icon: Icon(Icons.person), label: 'Profile'),
         ],
       ),
@@ -247,7 +276,6 @@ void _loadStatistics() {
   }
 }
 
-// محتوى صفحة الـ Home نفسها
 class _HomeContent extends StatelessWidget {
   final String userName;
   final int totalItems;
@@ -255,9 +283,7 @@ class _HomeContent extends StatelessWidget {
   final int recipesAvailable;
   final List<Map<String, dynamic>> recentItems;
   final List<Map<String, dynamic>> expiringItems;
-   final VoidCallback onAddItem;
-  
-  
+  final VoidCallback onAddItem;
 
   const _HomeContent({
     required this.userName,
@@ -267,7 +293,6 @@ class _HomeContent extends StatelessWidget {
     required this.recentItems,
     required this.expiringItems,
     required this.onAddItem,
-   
   });
 
   @override
@@ -277,7 +302,6 @@ class _HomeContent extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // 👋 الترحيب باسم المستخدم
           Row(
             children: [
               const Icon(Icons.waving_hand, color: Colors.amber, size: 28),
@@ -294,9 +318,9 @@ class _HomeContent extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            totalItems == 0 
-              ? 'Start adding items to your pantry'
-              : 'You have $totalItems items in your pantry',
+            totalItems == 0
+                ? 'Start adding items to your pantry'
+                : 'You have $totalItems items in your pantry',
             style: const TextStyle(
               color: Colors.grey,
               fontSize: 14,
@@ -304,7 +328,6 @@ class _HomeContent extends StatelessWidget {
           ),
           const SizedBox(height: 16),
 
-          // Top stats - إحصائيات حقيقية
           Row(
             children: [
               Expanded(
@@ -321,7 +344,9 @@ class _HomeContent extends StatelessWidget {
                   'Expiring Soon',
                   expiringSoonItems.toString(),
                   expiringSoonItems > 0 ? Colors.red.shade50 : Colors.white,
-                  textColor: expiringSoonItems > 0 ? Colors.red.shade700 : Colors.black,
+                  textColor: expiringSoonItems > 0
+                      ? Colors.red.shade700
+                      : Colors.black,
                   icon: Icons.warning,
                   showAlert: expiringSoonItems > 0,
                 ),
@@ -345,16 +370,13 @@ class _HomeContent extends StatelessWidget {
             mainAxisSpacing: 12,
             crossAxisSpacing: 12,
             childAspectRatio: 1.9,
-            children: [// جوا _HomeContent
-_actionButton(
-  context,
-  Icons.add,
-  'Add Item',
-  onTap: onAddItem, // 🔹 هنا callback مش _inventoryService مباشرة
-),
-
-
-
+            children: [
+              _actionButton(
+                context,
+                Icons.add,
+                'Add Item',
+                onTap: onAddItem,
+              ),
               _actionButton(
                 context,
                 Icons.menu_book,
@@ -362,26 +384,27 @@ _actionButton(
                 onTap: () {
                   Navigator.push(
                     context,
-                    MaterialPageRoute(builder: (context) => const RecipesPage()),
+                    MaterialPageRoute(
+                        builder: (context) => const RecipesPage()),
                   );
                 },
               ),
               _actionButton(
-  context,
-  Icons.list_alt,
-  'Shopping List',
-  onTap: () {
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (context) => const ShoppingListPage()),
-    );
-  },
-),
+                context,
+                Icons.list_alt,
+                'Shopping List',
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                        builder: (context) => const ShoppingListPage()),
+                  );
+                },
+              ),
             ],
           ),
           const SizedBox(height: 24),
 
-          // Recently Added - عناصر حقيقية
           const Text(
             'Recently Added',
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
@@ -416,7 +439,6 @@ _actionButton(
           ),
           const SizedBox(height: 24),
 
-          // Expiring Soon - عناصر حقيقية
           const Text(
             'Expiring Soon',
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
@@ -445,7 +467,6 @@ _actionButton(
     );
   }
 
-  // دالة مساعدة للحصول على لون الخلفية
   Color _getExpiryBackgroundColor(int daysLeft) {
     if (daysLeft <= 2) return Colors.red.shade100;
     if (daysLeft <= 5) return Colors.orange.shade100;
@@ -453,7 +474,6 @@ _actionButton(
     return Colors.green.shade100;
   }
 
-  // واجهة فارغة
   Widget _buildEmptyState({
     required IconData icon,
     required String message,
@@ -522,9 +542,8 @@ _actionButton(
       decoration: BoxDecoration(
         color: color,
         borderRadius: BorderRadius.circular(12),
-        border: showAlert
-            ? Border.all(color: Colors.red.shade300, width: 1)
-            : null,
+        border:
+            showAlert ? Border.all(color: Colors.red.shade300, width: 1) : null,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

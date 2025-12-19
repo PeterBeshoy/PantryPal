@@ -39,9 +39,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
     super.dispose();
   }
 
-  // -----------------------------
-  // VALIDATIONS
-  // -----------------------------
+
   String? _validateNotEmpty(String? val) {
     if (val == null || val.trim().isEmpty) return 'This field is required';
     return null;
@@ -65,16 +63,21 @@ class _SignUpScreenState extends State<SignUpScreen> {
     return null;
   }
 
-  String? _validatePhone(String? val) {
-    if (val == null || val.trim().isEmpty) return 'Phone number is required';
-    final phoneRegex = RegExp(r'^\d{11}$'); // 11 رقم بالظبط
-    if (!phoneRegex.hasMatch(val.trim())) return 'Phone number must be exactly 11 digits';
-    return null;
+ String? _validatePhone(String? val) {
+  if (val == null || val.trim().isEmpty) {
+    return 'Phone number is required';
   }
 
-  // -----------------------------
-  // SIGN UP
-  // -----------------------------
+  final phoneRegex = RegExp(r'^(010|011|012|015)\d{8}$');
+
+  if (!phoneRegex.hasMatch(val.trim())) {
+    return 'Phone number must start with 010, 011, 012, or 015 and be 11 digits';
+  }
+
+  return null;
+}
+
+
   Future<void> _signUp() async {
     if (_formKey.currentState!.validate()) {
       setState(() => _isLoading = true);
@@ -119,9 +122,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
     }
   }
 
-  // -----------------------------
-  // PICK IMAGE
-  // -----------------------------
+ 
   Future<void> _pickImage() async {
     final picked = await ImagePicker().pickImage(source: ImageSource.gallery);
     if (picked != null) setState(() => _profileImage = File(picked.path));
@@ -154,7 +155,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // Profile Image
+                  
                   Center(
                     child: Stack(
                       alignment: Alignment.bottomRight,
@@ -201,7 +202,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                           style: TextStyle(color: Colors.black54))),
                   const SizedBox(height: 24),
 
-                  // First & Last Name
+                
                   Row(
                     children: [
                       Expanded(
@@ -225,7 +226,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                   ),
                   const SizedBox(height: 16),
 
-                  // Email
+                
                   TextFormField(
                     controller: _emailController,
                     validator: _validateEmail,
@@ -236,7 +237,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                   ),
                   const SizedBox(height: 16),
 
-                  // Password
+                 
                   TextFormField(
                     controller: _passwordController,
                     validator: _validatePassword,
@@ -260,7 +261,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                   ),
                   const SizedBox(height: 16),
 
-                  // Phone Number
+                 
                   TextFormField(
                     controller: _phoneController,
                     validator: _validatePhone,
@@ -270,7 +271,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                   ),
                   const SizedBox(height: 16),
 
-                  // Weight & Height
+               
                   Row(
                     children: [
                       Expanded(
@@ -296,7 +297,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                   ),
                   const SizedBox(height: 24),
 
-                  // Sign Up Button
+                 
                   SizedBox(
                     width: double.infinity,
                     height: 48,
@@ -325,7 +326,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
                   const SizedBox(height: 24),
 
-                  // Already have account
+                  
                   Center(
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,

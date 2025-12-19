@@ -46,11 +46,18 @@ class _PremiumFeaturePageState extends State<PremiumFeaturePage> {
     super.dispose();
   }
 
+  void _navigateToHome() {
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const HomeScreen()),
+      (route) => false,
+    );
+  }
+
   Future<void> _initUser() async {
     final user = _auth.currentUser;
     if (user != null) {
       _userId = user.uid;
-      debugPrint('Current User ID: $_userId'); // للتأكد من الـ userId
+      debugPrint('Current User ID: $_userId');
 
       final doc = await FirebaseFirestore.instance
           .collection('users')
@@ -76,7 +83,6 @@ class _PremiumFeaturePageState extends State<PremiumFeaturePage> {
     }
     
     try {
-      // تحقق لو في رسائل موجودة للمستخدم الحالي فقط
       final existingMessages = await FirebaseFirestore.instance
           .collection('messages')
           .where('userId', isEqualTo: _userId)
@@ -126,7 +132,6 @@ class _PremiumFeaturePageState extends State<PremiumFeaturePage> {
     try {
       debugPrint('Fetching messages for user: $_userId');
       
-      // جلب آخر 20 رسالة للمستخدم الحالي فقط
       final recentMessages = await FirebaseFirestore.instance
           .collection('messages')
           .where('userId', isEqualTo: _userId)
@@ -148,7 +153,6 @@ class _PremiumFeaturePageState extends State<PremiumFeaturePage> {
           ? sortedDocs.sublist(sortedDocs.length - 10) 
           : sortedDocs;
 
-      // بناء الرسائل للـ API
       final messages = [
         {
           "role": "system",
@@ -170,7 +174,6 @@ class _PremiumFeaturePageState extends State<PremiumFeaturePage> {
         "content": userQuery,
       });
 
-      // استدعاء Groq API (مجاني وسريع!)
       final response = await http.post(
         Uri.parse('https://api.groq.com/openai/v1/chat/completions'),
         headers: {
@@ -262,144 +265,140 @@ class _PremiumFeaturePageState extends State<PremiumFeaturePage> {
   }
 
   Widget _buildChatUI() {
-    return Scaffold(
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 1,
-        title: const Text(
-          "AI Chef Assistant",
-          style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold),
-        ),
-        centerTitle: true,
-leading: IconButton(
-  icon: const Icon(Icons.arrow_back, color: Colors.black),
-  onPressed: () {
-    // إذا يمكن الرجوع
-    if (Navigator.of(context).canPop()) {
-      Navigator.of(context).pop();
-    } else {
-      Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute(builder: (context) => HomeScreen()), 
-        (route) => false,
-      );
-    }
-  },
-),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.delete_outline, color: Colors.red),
-            onPressed: () => _clearAllMessages(),
-            tooltip: 'Clear chat',
+    return WillPopScope(
+      onWillPop: () async {
+        _navigateToHome();
+        return false;
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          backgroundColor: Colors.white,
+          elevation: 1,
+          title: const Text(
+            "AI Chef Assistant",
+            style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold),
           ),
-        ],
-      ),
-      body: Column(
-        children: [
-          Expanded(
-            child: StreamBuilder<QuerySnapshot>(
-              stream: _userId == null
-                  ? const Stream.empty()
-                  : FirebaseFirestore.instance
-                      .collection('messages')
-                      .where('userId', isEqualTo: _userId)
-                      .snapshots(),
-              builder: (context, snapshot) {
-                if (snapshot.hasError) {
-                  return Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(Icons.error_outline, size: 60, color: Colors.red),
-                        const SizedBox(height: 16),
-                        const Text(
-                          'Something went wrong',
-                          style: TextStyle(fontSize: 16, color: Colors.red),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          snapshot.error.toString(),
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(fontSize: 12, color: Colors.grey),
-                        ),
-                        const SizedBox(height: 16),
-                        ElevatedButton(
-                          onPressed: () => _clearAllMessages(),
-                          child: const Text('Clear All & Retry'),
-                        ),
-                      ],
-                    ),
-                  );
-                }
-
-                if (!snapshot.hasData) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-
-                final docs = snapshot.data!.docs;
-                
-                final sortedDocs = docs.toList()
-                  ..sort((a, b) {
-                    final aTime = a['timestamp'] as Timestamp?;
-                    final bTime = b['timestamp'] as Timestamp?;
-                    if (aTime == null) return 1;
-                    if (bTime == null) return -1;
-                    return aTime.compareTo(bTime);
-                  });
-
-                final messages = sortedDocs
-                    .map((doc) => ChatMessage(
-                          doc['text'] ?? '',
-                          doc['isUser'] ?? true,
-                          doc['timestamp'] as Timestamp?,
-                        ))
-                    .toList();
-
-                if (messages.isEmpty) {
-                  return Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: const [
-                        Icon(Icons.chat_bubble_outline, size: 80, color: Colors.grey),
-                        SizedBox(height: 16),
-                        Text(
-                          "Start chatting with AI Chef!",
-                          style: TextStyle(fontSize: 18, color: Colors.grey),
-                        ),
-                      ],
-                    ),
-                  );
-                }
-
-                return ListView.builder(
-                  controller: _scrollController,
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  itemCount: messages.length,
-                  itemBuilder: (context, index) {
-                    return _buildMessageBubble(messages[index]);
-                  },
-                );
-              },
+          centerTitle: true,
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back, color: Colors.black),
+            onPressed: _navigateToHome,
+          ),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.delete_outline, color: Colors.red),
+              onPressed: () => _clearAllMessages(),
+              tooltip: 'Clear chat',
             ),
-          ),
-          if (_isLoading) 
-            Container(
-              padding: const EdgeInsets.all(8),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: const [
-                  SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.green),
-                  ),
-                  SizedBox(width: 12),
-                  Text("AI is thinking...", style: TextStyle(color: Colors.grey)),
-                ],
+          ],
+        ),
+        body: Column(
+          children: [
+            Expanded(
+              child: StreamBuilder<QuerySnapshot>(
+                stream: _userId == null
+                    ? const Stream.empty()
+                    : FirebaseFirestore.instance
+                        .collection('messages')
+                        .where('userId', isEqualTo: _userId)
+                        .snapshots(),
+                builder: (context, snapshot) {
+                  if (snapshot.hasError) {
+                    return Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(Icons.error_outline, size: 60, color: Colors.red),
+                          const SizedBox(height: 16),
+                          const Text(
+                            'Something went wrong',
+                            style: TextStyle(fontSize: 16, color: Colors.red),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            snapshot.error.toString(),
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(fontSize: 12, color: Colors.grey),
+                          ),
+                          const SizedBox(height: 16),
+                          ElevatedButton(
+                            onPressed: () => _clearAllMessages(),
+                            child: const Text('Clear All & Retry'),
+                          ),
+                        ],
+                      ),
+                    );
+                  }
+
+                  if (!snapshot.hasData) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
+
+                  final docs = snapshot.data!.docs;
+                  
+                  final sortedDocs = docs.toList()
+                    ..sort((a, b) {
+                      final aTime = a['timestamp'] as Timestamp?;
+                      final bTime = b['timestamp'] as Timestamp?;
+                      if (aTime == null) return 1;
+                      if (bTime == null) return -1;
+                      return aTime.compareTo(bTime);
+                    });
+
+                  final messages = sortedDocs
+                      .map((doc) => ChatMessage(
+                            doc['text'] ?? '',
+                            doc['isUser'] ?? true,
+                            doc['timestamp'] as Timestamp?,
+                          ))
+                      .toList();
+
+                  if (messages.isEmpty) {
+                    return Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: const [
+                          Icon(Icons.chat_bubble_outline, size: 80, color: Colors.grey),
+                          SizedBox(height: 16),
+                          Text(
+                            "Start chatting with AI Chef!",
+                            style: TextStyle(fontSize: 18, color: Colors.grey),
+                          ),
+                        ],
+                      ),
+                    );
+                  }
+
+                  return ListView.builder(
+                    controller: _scrollController,
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    itemCount: messages.length,
+                    itemBuilder: (context, index) {
+                      return _buildMessageBubble(messages[index]);
+                    },
+                  );
+                },
               ),
             ),
-          _buildSuggestedPrompts(),
-          _buildMessageInput(),
-        ],
+            if (_isLoading) 
+              Container(
+                padding: const EdgeInsets.all(8),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: const [
+                    SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.green),
+                    ),
+                    SizedBox(width: 12),
+                    Text("AI is thinking...", style: TextStyle(color: Colors.grey)),
+                  ],
+                ),
+              ),
+            _buildSuggestedPrompts(),
+            _buildMessageInput(),
+          ],
+        ),
       ),
     );
   }
@@ -546,82 +545,92 @@ leading: IconButton(
   }
 
   Widget _buildUpsellUI() {
-    return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
+    return WillPopScope(
+      onWillPop: () async {
+        _navigateToHome();
+        return false;
+      },
+      child: Scaffold(
         backgroundColor: Colors.white,
-        elevation: 0,
-        title: const Text(
-          "Premium Feature",
-          style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold),
+        appBar: AppBar(
+          backgroundColor: Colors.white,
+          elevation: 0,
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back, color: Colors.black),
+            onPressed: _navigateToHome,
+          ),
+          title: const Text(
+            "Premium Feature",
+            style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold),
+          ),
+          centerTitle: true,
         ),
-        centerTitle: true,
-      ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(30),
-              decoration: const BoxDecoration(
-                color: Color(0xFFDFFFE1),
-                shape: BoxShape.circle,
+        body: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(30),
+                decoration: const BoxDecoration(
+                  color: Color(0xFFDFFFE1),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(Icons.smart_toy, size: 60, color: Colors.green),
               ),
-              child: const Icon(Icons.smart_toy, size: 60, color: Colors.green),
-            ),
-            const SizedBox(height: 20),
-            const Text(
-              "AI Chef Assistant (Premium)",
-              style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 10),
-            const Text(
-              "Get instant cooking tips, ingredient substitutions, and meal planning advice!",
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 16, color: Colors.green),
-            ),
-            const SizedBox(height: 30),
-            _premiumBox(),
-            const SizedBox(height: 20),
-            ElevatedButton(
-              onPressed: () async {
-                if (_userId == null) return;
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => PaymentPage(
-                      onPaymentSuccess: () async {
-                        await FirebaseFirestore.instance
-                            .collection('users')
-                            .doc(_userId)
-                            .set({'isPremium': true}, SetOptions(merge: true));
-                        setState(() {
-                          _isPremium = true;
-                        });
-                        if (!_hasAddedInitialMessage) {
-                          _addInitialMessage();
-                          _hasAddedInitialMessage = true;
-                        }
-                      },
+              const SizedBox(height: 20),
+              const Text(
+                "AI Chef Assistant (Premium)",
+                style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 10),
+              const Text(
+                "Get instant cooking tips, ingredient substitutions, and meal planning advice!",
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 16, color: Colors.green),
+              ),
+              const SizedBox(height: 30),
+              _premiumBox(),
+              const SizedBox(height: 20),
+              ElevatedButton(
+                onPressed: () async {
+                  if (_userId == null) return;
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => PaymentPage(
+                        onPaymentSuccess: () async {
+                          await FirebaseFirestore.instance
+                              .collection('users')
+                              .doc(_userId)
+                              .set({'isPremium': true}, SetOptions(merge: true));
+                          setState(() {
+                            _isPremium = true;
+                          });
+                          if (!_hasAddedInitialMessage) {
+                            _addInitialMessage();
+                            _hasAddedInitialMessage = true;
+                          }
+                        },
+                      ),
                     ),
-                  ),
-                );
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.green,
-                padding: const EdgeInsets.symmetric(vertical: 18),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12)),
-                minimumSize: const Size(double.infinity, 55),
+                  );
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.green,
+                  padding: const EdgeInsets.symmetric(vertical: 18),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12)),
+                  minimumSize: const Size(double.infinity, 55),
+                ),
+                child: const Text(
+                  "Upgrade to Premium",
+                  style:
+                      TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
+                ),
               ),
-              child: const Text(
-                "Upgrade to Premium",
-                style:
-                    TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

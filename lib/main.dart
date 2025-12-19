@@ -1,9 +1,10 @@
 // lib/main.dart
+import 'package:app_project/firebase_options.dart';
+import 'package:app_project/home.dart';
+import 'package:app_project/signup.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
-import 'firebase_options.dart';
-import 'signup.dart';
-import 'home.dart';
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:google_sign_in/google_sign_in.dart';
@@ -26,7 +27,6 @@ class PantryPalApp extends StatelessWidget {
       title: 'PantryPal',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(primarySwatch: Colors.green),
-      // هنا الصفحة الافتراضية هي LoginScreen (مش StreamBuilder)
       home: const LoginScreen(),
     );
   }
@@ -129,7 +129,6 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  // Google Sign-In (creates user doc if missing)
   Future<void> _signInWithGoogle() async {
     setState(() => _isLoading = true);
     try {
@@ -174,7 +173,6 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  // Apple Sign-In (creates user doc if missing)
   Future<void> _signInWithApple() async {
     setState(() => _isLoading = true);
     try {

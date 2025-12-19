@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
-//import 'package:cloud_firestore/cloud_firestore.dart';
-//import 'package:cached_network_image/cached_network_image.dart';
 import '../services/inventory_service.dart';
 import '../models/pantry_item.dart';
+import 'package:app_project/home.dart'; 
 
 class InventoryScreen extends StatefulWidget {
   const InventoryScreen({super.key});
@@ -24,6 +23,13 @@ class _InventoryScreenState extends State<InventoryScreen> {
     super.dispose();
   }
 
+  void _navigateToHome() {
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const HomeScreen()),
+      (route) => false,
+    );
+  }
+
   void _applySearchFilter() {
     if (searchController.text.isEmpty) {
       setState(() {
@@ -42,138 +48,147 @@ class _InventoryScreenState extends State<InventoryScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFF8F9FB),
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        elevation: 0,
-        title: const Text(
-          "My Pantry",
-          style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold),
-        ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.notifications_none, color: Colors.black),
-            onPressed: () {},
+    return WillPopScope(
+      onWillPop: () async {
+        _navigateToHome();
+        return false;
+      },
+      child: Scaffold(
+        backgroundColor: const Color(0xFFF8F9FB),
+        appBar: AppBar(
+          backgroundColor: Colors.white,
+          elevation: 0,
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back, color: Colors.black),
+            onPressed: _navigateToHome,
           ),
-        ],
-      ),
-      body: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // 🔍 Search bar
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              decoration: BoxDecoration(
-                color: Colors.grey.shade200,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.search, color: Colors.grey),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: TextField(
-                      controller: searchController,
-                      decoration: const InputDecoration(
-                        hintText: "Search for an item...",
-                        border: InputBorder.none,
-                      ),
-                      onChanged: (value) => _applySearchFilter(),
-                    ),
-                  ),
-                  IconButton(
-                    onPressed: () {},
-                    icon: const Icon(Icons.mic_none, color: Colors.grey),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-
-            // 🧊 Filter buttons
-            Row(
-              children: [
-                _filterButton("All", 'all'),
-                const SizedBox(width: 8),
-                _filterButton("Fridge", 'fridge', icon: Icons.kitchen),
-                const SizedBox(width: 8),
-                _filterButton("Freezer", 'freezer', icon: Icons.ac_unit),
-              ],
-            ),
-            const SizedBox(height: 20),
-
-            // 🧺 Item list from Firebase
-            Expanded(
-              child: StreamBuilder<List<PantryItem>>(
-                stream: _inventoryService.getCurrentUserPantryItems(
-                  category: selectedCategory == 'all' ? null : selectedCategory,
-                ),
-                builder: (context, snapshot) {
-                  if (snapshot.connectionState == ConnectionState.waiting) {
-                    return const Center(child: CircularProgressIndicator());
-                  }
-
-                  if (snapshot.hasError) {
-                    return Center(
-                      child: Text('Error: ${snapshot.error}'),
-                    );
-                  }
-
-                  if (!snapshot.hasData || snapshot.data!.isEmpty) {
-                    return _buildEmptyState();
-                  }
-
-                  _allItems = snapshot.data!;
-                  if (_filteredItems.isEmpty) {
-                    _filteredItems = _allItems;
-                  }
-
-                  // تصفية حسب الفئة المحددة
-                  if (selectedCategory != 'all') {
-                    _filteredItems = _allItems
-                        .where((item) => item.category == selectedCategory)
-                        .toList();
-                  } else {
-                    _filteredItems = _allItems;
-                  }
-
-                  // تطبيق البحث بعد التصفية بالفئة
-                  if (searchController.text.isNotEmpty) {
-                    _filteredItems = _filteredItems.where((item) {
-                      return item.name.toLowerCase().contains(
-                            searchController.text.toLowerCase(),
-                          );
-                    }).toList();
-                  }
-
-                  if (_filteredItems.isEmpty) {
-                    return _buildNoItemsInCategory();
-                  }
-
-                  return ListView.builder(
-                    itemCount: _filteredItems.length,
-                    itemBuilder: (context, index) {
-                      return _PantryItemCard(
-                        item: _filteredItems[index],
-                        onDelete: () => _deleteItem(_filteredItems[index]),
-                      );
-                    },
-                  );
-                },
-              ),
+          title: const Text(
+            "My Pantry",
+            style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold),
+          ),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.notifications_none, color: Colors.black),
+              onPressed: () {},
             ),
           ],
         ),
-      ),
+        body: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+            
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade200,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.search, color: Colors.grey),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextField(
+                        controller: searchController,
+                        decoration: const InputDecoration(
+                          hintText: "Search for an item...",
+                          border: InputBorder.none,
+                        ),
+                        onChanged: (value) => _applySearchFilter(),
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () {},
+                      icon: const Icon(Icons.mic_none, color: Colors.grey),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
 
-      // ➕ Floating Add button
-      floatingActionButton: FloatingActionButton(
-        backgroundColor: Colors.green,
-        onPressed: () => _showAddItemDialog(context),
-        child: const Icon(Icons.add, color: Colors.white),
+          
+              Row(
+                children: [
+                  _filterButton("All", 'all'),
+                  const SizedBox(width: 8),
+                  _filterButton("Fridge", 'fridge', icon: Icons.kitchen),
+                  const SizedBox(width: 8),
+                  _filterButton("Freezer", 'freezer', icon: Icons.ac_unit),
+                ],
+              ),
+              const SizedBox(height: 20),
+
+              Expanded(
+                child: StreamBuilder<List<PantryItem>>(
+                  stream: _inventoryService.getCurrentUserPantryItems(
+                    category: selectedCategory == 'all' ? null : selectedCategory,
+                  ),
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState == ConnectionState.waiting) {
+                      return const Center(child: CircularProgressIndicator());
+                    }
+
+                    if (snapshot.hasError) {
+                      return Center(
+                        child: Text('Error: ${snapshot.error}'),
+                      );
+                    }
+
+                    if (!snapshot.hasData || snapshot.data!.isEmpty) {
+                      return _buildEmptyState();
+                    }
+
+                    _allItems = snapshot.data!;
+                    if (_filteredItems.isEmpty) {
+                      _filteredItems = _allItems;
+                    }
+
+                    
+                    if (selectedCategory != 'all') {
+                      _filteredItems = _allItems
+                          .where((item) => item.category == selectedCategory)
+                          .toList();
+                    } else {
+                      _filteredItems = _allItems;
+                    }
+
+                   
+                    if (searchController.text.isNotEmpty) {
+                      _filteredItems = _filteredItems.where((item) {
+                        return item.name.toLowerCase().contains(
+                              searchController.text.toLowerCase(),
+                            );
+                      }).toList();
+                    }
+
+                    if (_filteredItems.isEmpty) {
+                      return _buildNoItemsInCategory();
+                    }
+
+                    return ListView.builder(
+                      itemCount: _filteredItems.length,
+                      itemBuilder: (context, index) {
+                        return _PantryItemCard(
+                          item: _filteredItems[index],
+                          onDelete: () => _deleteItem(_filteredItems[index]),
+                        );
+                      },
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+
+     
+        floatingActionButton: FloatingActionButton(
+          backgroundColor: Colors.green,
+          onPressed: () => _showAddItemDialog(context),
+          child: const Icon(Icons.add, color: Colors.white),
+        ),
       ),
     );
   }
@@ -245,7 +260,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
     );
   }
 
-  // 🟢 Filter button
+
   Widget _filterButton(String label, String category, {IconData? icon}) {
     bool active = selectedCategory == category;
 
@@ -284,7 +299,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
     );
   }
 
-  // 🗑️ حذف عنصر
+
   Future<void> _deleteItem(PantryItem item) async {
     showDialog(
       context: context,
@@ -324,7 +339,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
     );
   }
 
-  // ➕ إظهار نافذة إضافة عنصر
+ 
   void _showAddItemDialog(BuildContext context) {
     showDialog(
       context: context,
@@ -333,7 +348,7 @@ class _InventoryScreenState extends State<InventoryScreen> {
   }
 }
 
-// 🧾 Custom widget for items
+
 class _PantryItemCard extends StatelessWidget {
   final PantryItem item;
   final VoidCallback onDelete;
@@ -368,7 +383,7 @@ class _PantryItemCard extends StatelessWidget {
       ),
       child: Row(
         children: [
-          // 🕒 Expiration info
+      
           Container(
             width: 6,
             height: 60,
@@ -379,7 +394,7 @@ class _PantryItemCard extends StatelessWidget {
           ),
           const SizedBox(width: 12),
 
-          // 📦 Item details
+         
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -407,7 +422,7 @@ class _PantryItemCard extends StatelessWidget {
             ),
           ),
 
-          // 🖼️ أيقونة بدلاً من الصورة
+        
           Container(
             width: 60,
             height: 60,
@@ -426,7 +441,7 @@ class _PantryItemCard extends StatelessWidget {
             ),
           ),
 
-          // 🗑️ Delete button
+        
           IconButton(
             icon: const Icon(Icons.delete_outline, color: Colors.grey),
             onPressed: onDelete,
@@ -437,7 +452,7 @@ class _PantryItemCard extends StatelessWidget {
   }
 }
 
-// ➕ Dialog for adding new item
+
 class AddItemDialog extends StatefulWidget {
   final InventoryService inventoryService;
 
@@ -455,7 +470,6 @@ class _AddItemDialogState extends State<AddItemDialog> {
   String _selectedUnit = 'kg';
   DateTime? _expiryDate;
 
-  // قائمة الوحدات المتاحة
   final List<String> _units = ['kg', 'g', 'L', 'ml', 'piece', 'box', 'pack'];
 
   @override
@@ -465,13 +479,12 @@ class _AddItemDialogState extends State<AddItemDialog> {
     super.dispose();
   }
 
-  // تحقق من أن الاسم يحتوي على حروف فقط (بدون أرقام)
   String? _validateName(String? value) {
     if (value == null || value.trim().isEmpty) {
       return 'Please enter item name';
     }
 
-    // التحقق من وجود أرقام في الاسم
+ 
     final hasNumbers = RegExp(r'\d').hasMatch(value);
     if (hasNumbers) {
       return 'Item name should contain only letters';
@@ -480,19 +493,19 @@ class _AddItemDialogState extends State<AddItemDialog> {
     return null;
   }
 
-  // تحقق من أن الكمية تحتوي على أرقام فقط
+ 
   String? _validateQuantity(String? value) {
     if (value == null || value.trim().isEmpty) {
       return 'Please enter quantity';
     }
 
-    // التحقق من وجود حروف في الكمية
+   
     final hasLetters = RegExp(r'[a-zA-Z]').hasMatch(value);
     if (hasLetters) {
       return 'Quantity should contain only numbers';
     }
 
-    // تحقق من أن القيمة رقمية
+
     final numericValue = double.tryParse(value);
     if (numericValue == null) {
       return 'Please enter a valid number';
@@ -505,7 +518,7 @@ class _AddItemDialogState extends State<AddItemDialog> {
     return null;
   }
 
-  // دالة لتحويل الكمية والوحدة إلى نص مناسب
+
   String _formatQuantity(String quantity, String unit) {
     return '$quantity $unit';
   }
@@ -520,7 +533,7 @@ class _AddItemDialogState extends State<AddItemDialog> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // Item Name - حروف فقط
+             
               TextFormField(
                 controller: _nameController,
                 decoration: const InputDecoration(
@@ -533,7 +546,6 @@ class _AddItemDialogState extends State<AddItemDialog> {
               ),
               const SizedBox(height: 16),
 
-              // Quantity with unit - أرقام فقط مع اختيار الوحدة
               Row(
                 children: [
                   Expanded(
@@ -645,14 +657,14 @@ class _AddItemDialogState extends State<AddItemDialog> {
           onPressed: () async {
             if (_formKey.currentState!.validate()) {
               try {
-                // Calculate days left
+                
                 int daysLeft = 30; // default
                 if (_expiryDate != null) {
                   daysLeft =
                       widget.inventoryService.calculateDaysLeft(_expiryDate!);
                 }
 
-                // Create item with formatted quantity
+              
                 final formattedQuantity =
                     _formatQuantity(_quantityController.text, _selectedUnit);
 
@@ -661,13 +673,12 @@ class _AddItemDialogState extends State<AddItemDialog> {
                   quantity: formattedQuantity,
                   daysLeft: daysLeft,
                   category: _selectedCategory,
-                  //imageUrl: null, // بدون صورة
                   addedDate: DateTime.now(),
                   expiryDate: _expiryDate,
                   userId: '',
                 );
 
-                // Add to Firebase
+        
                 await widget.inventoryService.addPantryItem(newItem);
 
                 Navigator.pop(context);

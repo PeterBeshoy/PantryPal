@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:app_project/home.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -31,6 +32,12 @@ class _ProfilePageState extends State<ProfilePage> {
     _photoUrl = user?.photoURL;
     _loadFirestoreProfileIfNeeded();
   }
+   void _navigateToHome() {
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const HomeScreen()),
+      (route) => false,
+    );
+  }
 
   Future<void> _loadFirestoreProfileIfNeeded() async {
     if (user == null) return;
@@ -42,7 +49,6 @@ class _ProfilePageState extends State<ProfilePage> {
       if (doc.exists) {
         final data = doc.data()!;
         
-        // Load photo URL from Firestore - استخدم profileImage بدل photoUrl
         String? firestorePhotoUrl = data['profileImage'] ?? data['photoUrl'];
         if (firestorePhotoUrl != null && firestorePhotoUrl.isNotEmpty) {
           if (user!.photoURL == null || user!.photoURL!.isEmpty || user!.photoURL != firestorePhotoUrl) {
@@ -114,8 +120,8 @@ class _ProfilePageState extends State<ProfilePage> {
 
       await user!.updatePhotoURL(downloadUrl);
       await FirebaseFirestore.instance.collection('users').doc(user!.uid).set({
-        'profileImage': downloadUrl,  // غيرها من photoUrl لـ profileImage
-        'photoUrl': downloadUrl,      // خليها موجودة للتوافق
+        'profileImage': downloadUrl,  
+        'photoUrl': downloadUrl,        
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
 
@@ -227,9 +233,9 @@ class _ProfilePageState extends State<ProfilePage> {
         backgroundColor: const Color(0xFFF7F8FA),
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.black87),
-          onPressed: () => Navigator.pop(context),
-        ),
+            icon: const Icon(Icons.arrow_back, color: Colors.black),
+            onPressed: _navigateToHome,
+          ),
         centerTitle: true,
         title: const Text("Profile",
             style: TextStyle(color: Colors.black87, fontWeight: FontWeight.bold)),
@@ -315,7 +321,6 @@ class _ProfilePageState extends State<ProfilePage> {
             Text(user?.email ?? 'No email', style: const TextStyle(color: Colors.grey)),
             const SizedBox(height: 24),
 
-            // Preferences
             const SectionTitle(title: "Preferences"),
             SettingTile(
               icon: Icons.restaurant_menu,
@@ -333,7 +338,6 @@ class _ProfilePageState extends State<ProfilePage> {
             ),
             const SizedBox(height: 24),
 
-            // Settings
             const SectionTitle(title: "Settings"),
             const ToggleSettingTile(
               icon: Icons.notifications_active_outlined,
@@ -348,7 +352,6 @@ class _ProfilePageState extends State<ProfilePage> {
             ),
             const SizedBox(height: 24),
 
-            // Support
             const SectionTitle(title: "Support"),
             SettingTile(
               icon: Icons.support_agent,
@@ -409,7 +412,6 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 }
 
-// ---------- Components ----------
 class SectionTitle extends StatelessWidget {
   final String title;
   const SectionTitle({super.key, required this.title});
@@ -516,7 +518,6 @@ class _ToggleSettingTileState extends State<ToggleSettingTile> {
   }
 }
 
-// ---------- Data Management Sheet ----------
 class DataManagementSheet extends StatefulWidget {
   final String uid;
   final String currentName;

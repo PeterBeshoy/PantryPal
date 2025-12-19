@@ -23,7 +23,7 @@ class PantryItem {
     required this.userId,
   });
 
-  // Convert PantryItem to Map for Firestore
+
   Map<String, dynamic> toMap() {
     return {
       'name': name,
@@ -37,7 +37,7 @@ class PantryItem {
     };
   }
 
-  // Create PantryItem from Firestore Map
+  
   factory PantryItem.fromMap(Map<String, dynamic> map, String documentId) {
     return PantryItem(
       id: documentId,
@@ -58,7 +58,7 @@ class PantryItem {
     );
   }
 
-  // Create a copy with modified fields
+  
   PantryItem copyWith({
     String? id,
     String? name,
